@@ -1,0 +1,326 @@
+/* =========================================================
+QUESTION 1:
+Write a query in sql to create a table employee and department.
+Employee(empno,ename,deptno,job,hiredate)
+Department(deptno,dname,loc)
+
+1. To find the total number of clerk hired after 13-Jan-1981.
+2. Determine which department having more than two people holding a same job?
+3. Find all department that have at least two clerk?
+4. Retrieve emp name and job who have the same job as that of ‘Allen’?
+5. List all emp name and their job of those department that are located at Chicago?
+========================================================= */
+
+-- Create tables
+CREATE TABLE Department (
+    deptno INT PRIMARY KEY,
+    dname VARCHAR(50),
+    loc VARCHAR(50)
+);
+
+CREATE TABLE Employee (
+    empno INT PRIMARY KEY,
+    ename VARCHAR(50),
+    deptno INT,
+    job VARCHAR(50),
+    hiredate DATE,
+    FOREIGN KEY (deptno) REFERENCES Department(deptno)
+);
+
+-- 1
+SELECT COUNT(*) 
+FROM Employee
+WHERE job='CLERK' AND hiredate > '1981-01-13';
+
+-- 2
+SELECT deptno, job
+FROM Employee
+GROUP BY deptno, job
+HAVING COUNT(*) > 2;
+
+-- 3
+SELECT deptno
+FROM Employee
+WHERE job='CLERK'
+GROUP BY deptno
+HAVING COUNT(*) >= 2;
+
+-- 4
+SELECT ename, job
+FROM Employee
+WHERE job = (SELECT job FROM Employee WHERE ename='ALLEN');
+
+-- 5
+SELECT e.ename, e.job
+FROM Employee e
+JOIN Department d ON e.deptno = d.deptno
+WHERE d.loc='Chicago';
+
+
+
+/* =========================================================
+QUESTION 2:
+Student (Ssn,Name,Subject ,Dob)
+Course(Course_id,Name,Dept)
+Enroll (Ssn,Course_id,Semester,Grade)
+Book_issued (Course_id,Semester,ISBN)
+Text(ISBN,Title,Publisher,Author)
+
+a) Select all courses
+b) Find all student details registered for course_id = 10
+c) Find book titles and authors for semester > 3
+d) Find students belonging to Computer Department
+e) Find all students enrolled for course_id = 10
+========================================================= */
+
+-- a
+SELECT * FROM Course;
+
+-- b
+SELECT s.*
+FROM Student s
+JOIN Enroll e ON s.Ssn = e.Ssn
+WHERE e.Course_id = 10;
+
+-- c
+SELECT t.Title, t.Author
+FROM Text t
+JOIN Book_issued b ON t.ISBN = b.ISBN
+WHERE b.Semester > 3;
+
+-- d
+SELECT s.*
+FROM Student s
+JOIN Enroll e ON s.Ssn = e.Ssn
+JOIN Course c ON e.Course_id = c.Course_id
+WHERE c.Dept = 'Computer';
+
+-- e
+SELECT s.*
+FROM Student s
+JOIN Enroll e ON s.Ssn = e.Ssn
+WHERE e.Course_id = 10;
+
+
+
+/* =========================================================
+QUESTION 3:
+Employee(eid,ename,street,city)
+Works(eid,cid,salary)
+Company(cid,cname,city)
+
+i) Modify database so that Jack now lives in Mumbai
+ii) Give all employees of ANZ corporation a 10% raise
+iii) Find employee ids who live in same city as company
+iv) Give total number of employees
+v) Find highest paid employee
+========================================================= */
+
+-- i
+UPDATE Employee
+SET city='Mumbai'
+WHERE ename='Jack';
+
+-- ii
+UPDATE Works
+SET salary = salary * 1.10
+WHERE cid = (SELECT cid FROM Company WHERE cname='ANZ');
+
+-- iii
+SELECT e.eid
+FROM Employee e
+JOIN Works w ON e.eid = w.eid
+JOIN Company c ON w.cid = c.cid
+WHERE e.city = c.city;
+
+-- iv
+SELECT COUNT(*) FROM Employee;
+
+-- v
+SELECT eid, salary
+FROM Works
+WHERE salary = (SELECT MAX(salary) FROM Works);
+
+
+
+/* =========================================================
+QUESTION 4:
+Person(driver_id, name, address)
+Car(license, model, year)
+Accident(reportcno, date , location)
+Owns(driver_id , license)
+Participated (driver, car, report_num, damg_amt)
+
+i) Total people owning cars involved in accident 2018
+ii) Update damage amount to 6000
+iii) Number of accidents involving John Smith
+iv) Insert new accident
+v) Delete Mazda of John Smith
+========================================================= */
+
+-- i
+SELECT COUNT(DISTINCT o.driver_id)
+FROM Owns o
+JOIN Participated p ON o.license = p.car
+JOIN Accident a ON p.report_num = a.reportcno
+WHERE YEAR(a.date)=2018;
+
+-- ii
+UPDATE Participated
+SET damg_amt = 6000
+WHERE car='Mum2017' AND report_num='AR120';
+
+-- iii
+SELECT COUNT(*)
+FROM Participated p
+JOIN Owns o ON p.car = o.license
+JOIN Person pe ON o.driver_id = pe.driver_id
+WHERE pe.name='John Smith';
+
+-- iv
+INSERT INTO Accident VALUES ('AR999','2026-05-04','Mumbai');
+
+-- v
+DELETE FROM Owns
+WHERE license IN (SELECT license FROM Car WHERE model='Mazda')
+AND driver_id = (SELECT driver_id FROM Person WHERE name='John Smith');
+
+
+
+/* =========================================================
+QUESTION 5:
+Employee(employee_name,street,city,date_of_joining)
+Works(employee_name,company_name,salary)
+Company(company_name,city)
+Manages(employee_name,manager_name)
+
+i) 25% salary rise for ABC company
+ii) Employees living same street and city as manager
+iii) Employees joined in April
+iv) Delete Jennifer from XYZ company
+v) Create view
+========================================================= */
+
+-- i
+UPDATE Works
+SET salary = salary * 1.25
+WHERE company_name='ABC';
+
+-- ii
+SELECT e.employee_name
+FROM Employee e
+JOIN Manages m ON e.employee_name = m.employee_name
+JOIN Employee mgr ON m.manager_name = mgr.employee_name
+WHERE e.city = mgr.city AND e.street = mgr.street;
+
+-- iii
+SELECT *
+FROM Employee
+WHERE MONTH(date_of_joining)=4;
+
+-- iv
+DELETE FROM Works
+WHERE employee_name='Jennifer' AND company_name='XYZ';
+
+-- v
+CREATE VIEW emp_company_view AS
+SELECT e.employee_name, e.city, w.company_name, w.salary
+FROM Employee e
+JOIN Works w ON e.employee_name = w.employee_name;
+
+
+
+/* =========================================================
+QUESTION 6:
+Create trigger to automatically assign grade
+========================================================= */
+
+DELIMITER //
+
+CREATE TRIGGER assign_grade
+BEFORE INSERT ON result
+FOR EACH ROW
+BEGIN
+    IF NEW.total >= 90 THEN
+        SET NEW.grade='A';
+    ELSEIF NEW.total >= 75 THEN
+        SET NEW.grade='B';
+    ELSEIF NEW.total >= 50 THEN
+        SET NEW.grade='C';
+    ELSE
+        SET NEW.grade='F';
+    END IF;
+END;
+//
+
+DELIMITER ;
+
+
+
+/* =========================================================
+QUESTION 7:
+Create trigger to store deleted records
+========================================================= */
+
+DELIMITER //
+
+CREATE TRIGGER backup_employee
+BEFORE DELETE ON employee
+FOR EACH ROW
+BEGIN
+    INSERT INTO employee_backup(empid,name,salary,deleted_on)
+    VALUES (OLD.empid,OLD.name,OLD.salary,NOW());
+END;
+//
+
+DELIMITER ;
+
+
+
+/* =========================================================
+QUESTION 8:
+Perform DCL (GRANT & REVOKE)
+========================================================= */
+
+GRANT SELECT, INSERT ON Employee TO user1;
+REVOKE INSERT ON Employee FROM user1;
+
+
+
+/* =========================================================
+QUESTION 9:
+Perform TCL (COMMIT, ROLLBACK, SAVEPOINT)
+========================================================= */
+
+START TRANSACTION;
+
+INSERT INTO Employee VALUES (1,'Amit',10,'Manager','2024-01-01');
+
+SAVEPOINT sp1;
+
+UPDATE Employee SET job='Clerk' WHERE empno=1;
+
+ROLLBACK TO sp1;
+
+COMMIT;
+
+
+
+/* =========================================================
+QUESTION 10:
+Create view and perform operations
+========================================================= */
+
+CREATE VIEW emp_view AS
+SELECT e.employee_name, w.company_name, w.salary
+FROM Employee e
+JOIN Works w ON e.employee_name = w.employee_name;
+
+-- Insert
+INSERT INTO emp_view VALUES ('Rahul','TCS',50000);
+
+-- Update
+UPDATE emp_view SET salary=60000 WHERE employee_name='Rahul';
+
+-- Delete
+DELETE FROM emp_view WHERE employee_name='Rahul';
